@@ -143,6 +143,54 @@ If it still drops, restart Bluetooth after resume:
 sudo systemctl restart bluetooth
 ```
 
+### Ghost "Not Set Up" duplicates in Bluetooth settings
+
+If you see multiple "Air75 V3-1" entries all showing "Not Set Up", your Bluetooth adapter is being suspended by power management. Each time the adapter wakes up, the keyboard re-advertises with a new random BLE address, creating ghost entries that pile up.
+
+**1. Remove ghost devices**
+
+List all Air75 entries and remove them:
+
+```bash
+# List all known devices
+bluetoothctl devices
+
+# Remove each ghost entry by MAC address
+bluetoothctl remove XX:XX:XX:XX:XX:XX
+```
+
+**2. Fix the root cause — TLP USB autosuspend**
+
+If you're running TLP (common on Ubuntu laptops), it suspends the Bluetooth USB adapter when idle, which breaks reconnection:
+
+```bash
+# Check if TLP is active
+systemctl is-active tlp
+
+# Check if btusb autosuspend is enabled (Y = problem)
+cat /sys/module/btusb/parameters/enable_autosuspend
+```
+
+To fix, exclude Bluetooth from USB autosuspend:
+
+```bash
+# Edit TLP config
+sudo sed -i 's/^#USB_EXCLUDE_BTUSB=0/USB_EXCLUDE_BTUSB=1/' /etc/tlp.conf
+
+# Disable autosuspend immediately
+echo 'N' | sudo tee /sys/module/btusb/parameters/enable_autosuspend
+
+# Reload TLP
+sudo tlp start
+```
+
+**3. Re-pair the keyboard**
+
+After cleaning up ghosts and fixing power management, pair fresh:
+
+1. On the keyboard: press `Fn + 1` (or 2/3), then **hold** `Fn + that key for 3+ seconds` until the LED blinks fast
+2. Open **Settings > Bluetooth** and pair the single entry that appears
+
 ## Tested On
 
 - **Keyboard:** NuPhy Air75 / Halo75
